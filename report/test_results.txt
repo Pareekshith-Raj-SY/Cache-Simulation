@@ -1,0 +1,24 @@
+test_address_decomposition (test_cache.TestExtraChecks.test_address_decomposition) ... ok
+test_clear_history_keeps_cache_and_stats (test_cache.TestExtraChecks.test_clear_history_keeps_cache_and_stats) ... ok
+test_compare_same_capacity (test_cache.TestExtraChecks.test_compare_same_capacity) ... ok
+test_config_validation (test_cache.TestExtraChecks.test_config_validation) ... ok
+test_fifo_and_lru_differ (test_cache.TestExtraChecks.test_fifo_and_lru_differ) ... ok
+test_no_replacement_while_empty_line_available (test_cache.TestExtraChecks.test_no_replacement_while_empty_line_available) ... ok
+test_parser (test_cache.TestExtraChecks.test_parser) ... ok
+test_samples_run_on_every_mapping (test_cache.TestExtraChecks.test_samples_run_on_every_mapping) ... ok
+test_statistics_manual_sequence (test_cache.TestExtraChecks.test_statistics_manual_sequence) ... ok
+test_TC01_first_access_is_miss (test_cache.TestRequiredCases.test_TC01_first_access_is_miss) ... ok
+test_TC02_repeat_access_is_hit (test_cache.TestRequiredCases.test_TC02_repeat_access_is_hit) ... ok
+test_TC03_different_blocks_update_cache (test_cache.TestRequiredCases.test_TC03_different_blocks_update_cache) ... ok
+test_TC04_direct_conflict_replaces (test_cache.TestRequiredCases.test_TC04_direct_conflict_replaces) ... ok
+test_TC05_fully_associative_searches_all_lines (test_cache.TestRequiredCases.test_TC05_fully_associative_searches_all_lines) ... ok
+test_TC06_fifo_replaces_oldest_inserted (test_cache.TestRequiredCases.test_TC06_fifo_replaces_oldest_inserted) ... ok
+test_TC07_lru_replaces_least_recently_used (test_cache.TestRequiredCases.test_TC07_lru_replaces_least_recently_used) ... ok
+test_TC08_set_associative_selects_correct_set (test_cache.TestRequiredCases.test_TC08_set_associative_selects_correct_set) ... ok
+test_TC09_changing_addresses_updates_simulator (test_cache.TestRequiredCases.test_TC09_changing_addresses_updates_simulator) ... ok
+test_TC10_reset_clears_everything (test_cache.TestRequiredCases.test_TC10_reset_clears_everything) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 0.002s
+
+OK
