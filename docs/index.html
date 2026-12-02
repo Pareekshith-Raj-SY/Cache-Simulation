@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cache Memory Mapping Simulator</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #dc2626;
+      --primary-hover: #b91c1c;
+      --blue: #2563eb;
+      --green: #16a34a;
+      --green-bg: #bbf7d0;
+      --red: #dc2626;
+      --red-bg: #fecaca;
+      --info-bg: #eff6ff;
+      --info-border: #bfdbfe;
+      --info-text: #1e40af;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --warn-text: #92400e;
+      --ok-bg: #f0fdf4;
+      --ok-border: #bbf7d0;
+      --ok-text: #166534;
+      --err-bg: #fef2f2;
+      --err-border: #fecaca;
+      --err-text: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      line-height: 1.45;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      min-height: 100vh;
+    }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+    .sidebar {
+      background: #f1f5f9;
+      border-right: 1px solid var(--border);
+      padding: 20px 18px;
+    }
+    .sidebar h2 {
+      margin: 0 0 14px;
+      font-size: 1.15rem;
+    }
+    .main {
+      padding: 22px 28px 40px;
+      max-width: 1280px;
+      width: 100%;
+    }
+    h1 { margin: 0 0 4px; font-size: 1.85rem; }
+    .subtitle { color: var(--muted); font-size: 0.92rem; margin-bottom: 14px; }
+    .field { margin-bottom: 12px; }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: #334155;
+    }
+    input[type="number"], input[type="text"], select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      background: #fff;
+      color: var(--text);
+    }
+    textarea { resize: vertical; min-height: 76px; font-family: ui-monospace, Consolas, monospace; }
+    button {
+      cursor: pointer;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { background: #f1f5f9; border-color: #94a3b8; }
+    button.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    button.primary:hover { background: var(--primary-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-block { width: 100%; }
+    .box {
+      border-radius: 8px;
+      padding: 10px 13px;
+      font-size: 0.88rem;
+      margin-bottom: 12px;
+      border: 1px solid transparent;
+    }
+    .box.info { background: var(--info-bg); border-color: var(--info-border); color: var(--info-text); }
+    .box.success { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
+    .box.warning { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+    .box.error { background: var(--err-bg); border-color: var(--err-border); color: var(--err-text); }
+    .caption { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+    .divider { border: 0; border-top: 1px solid #cbd5e1; margin: 14px 0; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 20px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 820px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .card h3 { margin: 0 0 10px; font-size: 1.05rem; }
+    .radio-row { display: flex; gap: 16px; margin-bottom: 10px; font-size: 0.9rem; }
+    .radio-row label { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; margin: 0; cursor: pointer; }
+    .sample-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; margin-bottom: 10px; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+      font-size: 0.85rem;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(110px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 900px) { .metrics { grid-template-columns: repeat(3, 1fr); } }
+    .metric {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .metric .mlabel { font-size: 0.78rem; color: var(--muted); }
+    .metric .mval { font-size: 1.35rem; font-weight: 700; margin-top: 2px; }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      border-bottom: 1px solid var(--border);
+      margin: 16px 0 14px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      padding: 9px 14px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { background: #f8fafc; font-weight: 600; color: #334155; }
+    tr:last-child td { border-bottom: none; }
+    tr.row-hit td { background: var(--green-bg); }
+    tr.row-miss td { background: var(--red-bg); }
+    td.cell-hit { background: var(--green-bg); font-weight: 700; }
+    td.cell-miss { background: var(--red-bg); font-weight: 700; }
+
+    .chart-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 900px) { .chart-grid { grid-template-columns: 1fr; } }
+    .viz-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 14px;
+      overflow-x: auto;
+    }
+    .viz-card h4 { margin: 0 0 10px; font-size: 1rem; }
+    svg { max-width: 100%; height: auto; display: block; }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <h2>⚙️ Configuration</h2>
+    <div class="field">
+      <label for="inCacheSize">Total cache size (bytes)</label>
+      <input type="number" id="inCacheSize" min="1" max="65536" step="16" value="128" />
+    </div>
+    <div class="field">
+      <label for="inBlockSize">Block size (bytes)</label>
+      <input type="number" id="inBlockSize" min="1" max="4096" step="1" value="16" />
+    </div>
+    <div class="field">
+      <label for="inMapping">Mapping technique</label>
+      <select id="inMapping">
+        <option value="direct">Direct Mapping</option>
+        <option value="fully">Fully Associative Mapping</option>
+        <option value="set" selected>Set-Associative Mapping</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="inPolicy">Replacement policy</label>
+      <select id="inPolicy">
+        <option value="FIFO">FIFO</option>
+        <option value="LRU" selected>LRU</option>
+      </select>
+      <div id="directHint" class="caption" style="display:none;">
+        Direct mapping has one fixed line per block, so no replacement policy is used.
+      </div>
+    </div>
+    <div class="field" id="waysWrap">
+      <label for="inWays">Associativity (ways per set)</label>
+      <select id="inWays"></select>
+    </div>
+    <div id="geomBox" class="box info"></div>
+    <button id="btnApply" class="primary btn-block">Apply configuration (resets cache)</button>
+    <hr class="divider" />
+    <div id="activeSummary" class="caption"></div>
+  </aside>
+
+  <main class="main">
+    <h1>🧠 Cache Memory Mapping Simulator</h1>
+    <div class="subtitle">Direct · Fully Associative · Set-Associative mapping with FIFO and LRU replacement</div>
+
+    <div id="statusBanner" class="box info">Enter an address or load a sample sequence to begin.</div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>Memory address input</h3>
+        <div class="radio-row">
+          <span>Base:</span>
+          <label><input type="radio" name="inBase" value="10" checked /> Decimal</label>
+          <label><input type="radio" name="inBase" value="16" /> Hexadecimal</label>
+        </div>
+        <div class="field">
+          <label for="singleAddr">Single address (e.g. 37, 0x25 or 25h)</label>
+          <input type="text" id="singleAddr" placeholder="e.g. 37 or 0x25" />
+        </div>
+        <button id="btnAccess" class="primary">▶ Access Memory</button>
+      </div>
+
+      <div class="card">
+        <h3>Multiple addresses / sample sequences</h3>
+        <div class="field">
+          <label for="seqText">Address sequence (separate by space, comma or new line)</label>
+          <textarea id="seqText" placeholder="0 8 16 17 0 32 48 1 16 32"></textarea>
+        </div>
+        <div class="sample-row">
+          <div class="field" style="margin:0;">
+            <label for="sampleChoice">Sample sequences</label>
+            <select id="sampleChoice"></select>
+          </div>
+          <button id="btnLoadSample">Load sample</button>
+        </div>
+        <button id="btnLoadSeq">Load typed sequence</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom: 14px;">
+      <h3>Simulation controls</h3>
+      <div class="controls">
+        <button id="btnNext">⏭ Next Step</button>
+        <button id="btnRun">🏃 Run Simulation</button>
+        <button id="btnPause">⏸ Pause Simulation</button>
+        <button id="btnReset">🔄 Reset Cache</button>
+        <button id="btnClearHist">🧹 Clear History</button>
+        <div class="slider-wrap">
+          <label for="delaySlider" style="margin:0;">Step delay (s):</label>
+          <input type="range" id="delaySlider" min="0" max="2" step="0.1" value="0.5" />
+          <span id="delayLabel">0.5s</span>
+        </div>
+      </div>
+      <div id="pendingInfo" class="caption"></div>
+    </div>
+
+    <div id="lastBreakdownWrap" style="display:none; margin-bottom: 14px;">
+      <div style="font-weight:700; margin-bottom:6px; font-size:0.95rem;">Last access breakdown</div>
+      <div class="table-wrap" id="lastBreakdownTable"></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="tabCache">📦 Cache Contents</button>
+      <button class="tab-btn" data-tab="tabStats">📊 Statistics</button>
+      <button class="tab-btn" data-tab="tabHist">🧾 Access History</button>
+      <button class="tab-btn" data-tab="tabViz">🎨 Visualizations</button>
+      <button class="tab-btn" data-tab="tabCmp">⚖️ Compare Mappings</button>
+      <button class="tab-btn" data-tab="tabHelp">📘 Help</button>
+    </div>
+
+    <section id="tabCache" class="tab-panel active">
+      <div class="table-wrap" id="cacheTable"></div>
+      <div class="caption">Green row = line used by the last access (hit). Red row = line loaded by the last access (miss).</div>
+    </section>
+
+    <section id="tabStats" class="tab-panel">
+      <div class="metrics" id="statsMetrics"></div>
+      <div class="chart-grid">
+        <div class="viz-card"><h4>Hit / miss ratio</h4><div id="chartRatio"></div></div>
+        <div class="viz-card"><h4>Hit / miss timeline</h4><div id="chartStatsTimeline"></div></div>
+      </div>
+    </section>
+
+    <section id="tabHist" class="tab-panel">
+      <div style="margin-bottom:10px; display:flex; justify-content:flex-end;">
+        <button id="btnCsv" style="display:none;">⬇ Download history as CSV</button>
+      </div>
+      <div id="histContent"></div>
+    </section>
+
+    <section id="tabViz" class="tab-panel">
+      <div class="viz-card"><h4>Cache memory structure</h4><div id="vizStructure"></div></div>
+      <div class="viz-card"><h4>Memory-to-cache mapping</h4><div id="vizMapping"></div></div>
+      <div class="viz-card"><h4>Hit / miss indicators and cumulative hit ratio</h4><div id="vizTimeline"></div></div>
+      <div class="viz-card">
+        <h4 id="vizQueueTitle">Replacement visualization</h4>
+        <div class="field" id="queueSetWrap" style="max-width:220px;">
+          <label for="queueSet">Set to inspect</label>
+          <select id="queueSet"></select>
+        </div>
+        <div id="vizQueue"></div>
+      </div>
+    </section>
+
+    <section id="tabCmp" class="tab-panel">
+      <div id="cmpDesc" class="caption" style="margin-bottom:10px; font-size:0.9rem;"></div>
+      <div class="grid-2" style="grid-template-columns: 1fr 1fr; margin-bottom:12px;">
+        <div class="field" style="margin:0;">
+          <label for="cmpWays">Ways for set-associative cache</label>
+          <select id="cmpWays"></select>
+        </div>
+        <div class="field" style="margin:0;">
+          <label>Replacement policy (associative caches)</label>
+          <div class="radio-row" style="margin-top:6px;">
+            <label><input type="radio" name="cmpPolicy" value="FIFO" /> FIFO</label>
+            <label><input type="radio" name="cmpPolicy" value="LRU" checked /> LRU</label>
+          </div>
+        </div>
+      </div>
+      <div id="cmpBody"></div>
+    </section>
+
+    <section id="tabHelp" class="tab-panel">
+      <div class="card">
+        <h3>Formulas used</h3>
+        <ul>
+          <li><code>Block number = address // block size</code></li>
+          <li><code>Block offset = address % block size</code></li>
+          <li><code>Direct</code>: <code>line = block % number of lines</code>, <code>tag = block // number of lines</code></li>
+          <li><code>Set-associative</code>: <code>set = block % number of sets</code>, <code>tag = block // number of sets</code></li>
+          <li><code>Fully associative</code>: one set; every line is searched; <code>tag = block number</code></li>
+        </ul>
+        <h3>Replacement (only when the chosen set has no empty line)</h3>
+        <ul>
+          <li><strong>FIFO</strong> removes the block that was <em>inserted</em> first; hits do not change the order.</li>
+          <li><strong>LRU</strong> removes the block that was <em>used</em> longest ago; every hit refreshes a block.</li>
+        </ul>
+        <h3>Address input</h3>
+        <p>Plain numbers use the selected base; <code>0x1F</code> and <code>1Fh</code> are always hexadecimal.</p>
+        <h3>Buttons</h3>
+        <p><em>Access Memory</em> simulates the single address; <em>Next Step</em> simulates the next pending address; <em>Run Simulation</em> simulates all pending ones (with the chosen delay); <em>Pause</em> stops a running simulation; <em>Reset Cache</em> clears cache, statistics and history; <em>Clear History</em> clears only the history table.</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+const MAPPING_LABELS = {
+  direct: "Direct Mapping",
+  fully: "Fully Associative Mapping",
+  set: "Set-Associative Mapping"
+};
+const MAX_LINES = 1024;
+const GREEN = "#16a34a", RED = "#dc2626", BLUE = "#2563eb", GREY = "#9ca3af";
+
+function parseAddress(token, defaultBase = 10) {
+  let t = String(token).trim().toLowerCase().replace(/_/g, "");
+  if (!t) throw new Error("Empty address");
+  let base, digits;
+  if (t.startsWith("0x")) {
+    base = 16; digits = t.slice(2);
+  } else if (t.endsWith("h") && t.length > 1) {
+    base = 16; digits = t.slice(0, -1);
+  } else {
+    base = defaultBase; digits = t;
+  }
+  const reHex = /^[0-9a-f]+$/;
+  const reDec = /^[0-9]+$/;
+  if (!reHex.test(digits) || (base === 10 && !reDec.test(digits))) {
+    const kind = base === 16 ? "hexadecimal" : "decimal";
+    throw new Error(`Invalid ${kind} address: '${token}'`);
+  }
+  return parseInt(digits, base);
+}
+
+function parseAddressList(text, defaultBase = 10) {
+  const tokens = text.trim().split(/[,;\s]+/).filter(Boolean);
+  if (!tokens.length) throw new Error("No addresses entered");
+  const values = [], bad = [];
+  for (const tok of tokens) {
+    try { values.push(parseAddress(tok, defaultBase)); }
+    catch { bad.push(tok); }
+  }
+  if (bad.length) throw new Error("Invalid address(es): " + bad.join(", "));
+  return values;
+}
+
+class CacheConfig {
+  constructor(cacheSize, blockSize, mapping = "set", ways = 2, policy = "LRU") {
+    if (!["direct", "fully", "set"].includes(mapping)) throw new Error("Invalid mapping");
+    if (!Number.isInteger(cacheSize) || cacheSize <= 0) throw new Error("cacheSize must be a positive integer");
+    if (!Number.isInteger(blockSize) || blockSize <= 0) throw new Error("blockSize must be a positive integer");
+    if (cacheSize % blockSize !== 0) throw new Error("Cache size must be a multiple of block size");
+    this.cacheSize = cacheSize;
+    this.blockSize = blockSize;
+    this.mapping = mapping;
+    this.numLines = Math.floor(cacheSize / blockSize);
+    if (this.numLines > MAX_LINES) throw new Error(`At most ${MAX_LINES} cache lines are supported`);
+    this.policy = String(policy).toUpperCase();
+    if (mapping !== "direct" && !["FIFO", "LRU"].includes(this.policy)) throw new Error("Policy must be FIFO or LRU");
+    if (mapping === "direct") this.ways = 1;
+    else if (mapping === "fully") this.ways = this.numLines;
+    else {
+      if (!Number.isInteger(ways) || ways < 1) throw new Error("ways must be a positive integer");
+      if (ways > this.numLines || this.numLines % ways !== 0) throw new Error("Associativity must divide the number of cache lines");
+      this.ways = ways;
+    }
+    this.numSets = Math.floor(this.numLines / this.ways);
+  }
+  get policyLabel() { return this.mapping === "direct" ? "N/A (direct mapped)" : this.policy; }
+  get mappingLabel() { return MAPPING_LABELS[this.mapping]; }
+}
+
+class Policy {
+  constructor(mapping, policyName, numSets) {
+    this.mapping = mapping;
+    this.policyName = policyName;
+    this.queues = Array.from({ length: numSets }, () => []);
+  }
+  onInsert(setIndex, way) {
+    if (this.mapping === "direct") return;
+    const q = this.queues[setIndex];
+    const idx = q.indexOf(way);
+    if (idx !== -1) q.splice(idx, 1);
+    q.push(way);
+  }
+  onHit(setIndex, way) {
+    if (this.mapping === "direct" || this.policyName === "FIFO") return;
+    const q = this.queues[setIndex];
+    const idx = q.indexOf(way);
+    if (idx !== -1) q.splice(idx, 1);
+    q.push(way);
+  }
+  victim(setIndex) {
+    return this.mapping === "direct" ? 0 : this.queues[setIndex][0];
+  }
+  order(setIndex) {
+    return this.mapping === "direct" ? [0] : [...this.queues[setIndex]];
+  }
+}
+
+class Cache {
+  constructor(config) {
+    this.config = config;
+    this.reset();
+  }
+  reset() {
+    const c = this.config;
+    this.lines = Array.from({ length: c.numLines }, (_, i) => ({
+      index: i, setIndex: Math.floor(i / c.ways), valid: false,
+      tag: null, block: null, insertedAt: null, lastAccess: null, lastAddress: null
+    }));
+    this.policy = new Policy(c.mapping, c.policy, c.numSets);
+    this.stats = { total: 0, hits: 0, misses: 0, replacements: 0 };
+    this.history = [];
+    this.lastResult = null;
+  }
+  clearHistory() { this.history = []; }
+  hitRatio() { return this.stats.total ? (100 * this.stats.hits) / this.stats.total : 0; }
+  missRatio() { return this.stats.total ? (100 * this.stats.misses) / this.stats.total : 0; }
+  decompose(address) {
+    const c = this.config;
+    const block = Math.floor(address / c.blockSize);
+    const offset = address % c.blockSize;
+    const setIndex = block % c.numSets;
+    const tag = Math.floor(block / c.numSets);
+    return { block, offset, setIndex, tag };
+  }
+  access(address) {
+    const c = this.config;
+    const n = this.stats.total + 1;
+    const { block, offset, setIndex, tag } = this.decompose(address);
+    const base = setIndex * c.ways;
+    let hitWay = null;
+    for (let w = 0; w < c.ways; w++) {
+      const ln = this.lines[base + w];
+      if (ln.valid && ln.tag === tag) { hitWay = w; break; }
+    }
+    let result;
+    if (hitWay !== null) {
+      const ln = this.lines[base + hitWay];
+      ln.lastAccess = n;
+      ln.lastAddress = address;
+      this.policy.onHit(setIndex, hitWay);
+      result = {
+        accessNo: n, address, block, offset, setIndex, lineIndex: ln.index,
+        tag, hit: true, replacedBlock: null, policy: c.policyLabel, event: "HIT"
+      };
+    } else {
+      let empty = null;
+      for (let w = 0; w < c.ways; w++) {
+        if (!this.lines[base + w].valid) { empty = w; break; }
+      }
+      let way, replacedBlock = null, event;
+      if (empty !== null) {
+        way = empty;
+        event = "MISS (loaded into empty line)";
+      } else {
+        way = this.policy.victim(setIndex);
+        replacedBlock = this.lines[base + way].block;
+        event = `MISS (replaced block ${replacedBlock})`;
+      }
+      const ln = this.lines[base + way];
+      ln.valid = true; ln.tag = tag; ln.block = block;
+      ln.insertedAt = n; ln.lastAccess = n; ln.lastAddress = address;
+      this.policy.onInsert(setIndex, way);
+      result = {
+        accessNo: n, address, block, offset, setIndex, lineIndex: ln.index,
+        tag, hit: false, replacedBlock, policy: c.policyLabel, event
+      };
+    }
+    this.stats.total += 1;
+    if (result.hit) this.stats.hits += 1; else this.stats.misses += 1;
+    if (result.replacedBlock !== null) this.stats.replacements += 1;
+    this.history.push(result);
+    this.lastResult = result;
+    return result;
+  }
+  evictionOrder(setIndex) {
+    const base = setIndex * this.config.ways;
+    return this.policy.order(setIndex)
+      .filter(w => this.lines[base + w].valid)
+      .map(w => this.lines[base + w].block);
+  }
+}
+
+function generateSamples(cfg) {
+  const bs = cfg.blockSize, cs = cfg.cacheSize, lines = cfg.numLines;
+  const blk = b => b * bs;
+  const samples = {};
+  samples["Locality demo (reuse nearby addresses)"] = [
+    0, Math.floor(bs / 2), bs, bs + 1, 0, 2 * bs, 3 * bs, 1, bs, 2 * bs
+  ];
+  samples["Conflict demo (blocks that share a line/set)"] = [0, cs, 0, cs, 0, cs];
+  const seq = [];
+  for (let b = 0; b < lines; b++) seq.push(blk(b));
+  seq.push(blk(0), blk(lines), blk(0), blk(1));
+  samples["FIFO vs LRU demo (fill cache, re-use block 0, add new block)"] = seq;
+  const loop = [];
+  for (let pass = 0; pass < 3; pass++) {
+    for (let b = 0; b < Math.min(4, lines); b++) {
+      loop.push(blk(b), blk(b) + Math.floor(bs / 2));
+    }
+  }
+  samples["Loop over a small array (3 passes)"] = loop;
+  let seed = 42;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  samples["Pseudo-random (seed 42, 20 accesses)"] = Array.from({ length: 20 }, () => Math.floor(rand() * cs * 4));
+  const scan = [];
+  for (let a = 0; a < cs * 2; a += bs) scan.push(a);
+  samples["Sequential scan (2 x cache size)"] = scan;
+  return samples;
+}
+
+function compareMappings(addresses, cacheSize, blockSize, ways, policy) {
+  const setups = [
+    ["Direct Mapping", new CacheConfig(cacheSize, blockSize, "direct")],
+    ["Fully Associative", new CacheConfig(cacheSize, blockSize, "fully", 1, policy)],
+    [`${ways}-Way Set Associative`, new CacheConfig(cacheSize, blockSize, "set", ways, policy)]
+  ];
+  return setups.map(([label, cfg]) => {
+    const c = new Cache(cfg);
+    addresses.forEach(a => c.access(a));
+    return {
+      Mapping: label,
+      "Total Accesses": c.stats.total,
+      Hits: c.stats.hits,
+      Misses: c.stats.misses,
+      "Hit Ratio (%)": Number(c.hitRatio().toFixed(2)),
+      "Miss Ratio (%)": Number(c.missRatio().toFixed(2)),
+      Replacements: c.stats.replacements
+    };
+  });
+}
+
+function explainComparison(rows) {
+  if (!rows.length || rows[0]["Total Accesses"] === 0) return ["No accesses to compare yet."];
+  const notes = [];
+  const best = Math.max(...rows.map(r => r["Hit Ratio (%)"]));
+  const winners = rows.filter(r => r["Hit Ratio (%)"] === best).map(r => r.Mapping);
+  if (winners.length === rows.length) {
+    notes.push(`All three mappings gave the same hit ratio (${best}%) for this sequence.`);
+  } else {
+    notes.push(`Highest hit ratio (${best}%): ${winners.join(", ")}.`);
+  }
+  const [d, f, s] = rows;
+  if (d.Misses > f.Misses) {
+    notes.push(`Direct mapping had ${d.Misses - f.Misses} more misses than fully associative mapping: blocks that map to the same line keep evicting each other (conflict misses).`);
+  } else if (d.Misses === f.Misses) {
+    notes.push("Direct mapping suffered no extra conflict misses here.");
+  }
+  if (s.Misses < d.Misses) {
+    notes.push("Set-associative mapping removed some direct-mapping conflicts by allowing several lines per set.");
+  }
+  notes.push("Fully associative mapping can only miss because a block is new or because the whole cache is full (no conflict misses), but needs the most comparators in hardware.");
+  return notes;
+}
+
+// App State
+const state = {
+  cache: new Cache(new CacheConfig(128, 16, "set", 2, "LRU")),
+  loaded: [],
+  pending: [],
+  timer: null,
+  msgKind: "info",
+  msgText: "Enter an address or load a sample sequence to begin."
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function selectedBase() {
+  return Number(document.querySelector('input[name="inBase"]:checked').value);
+}
+
+function setMsg(kind, text) {
+  state.msgKind = kind;
+  state.msgText = text;
+  const el = $("statusBanner");
+  el.className = `box ${kind}`;
+  el.textContent = text;
+}
+
+function updateSidebarGeometry() {
+  const cs = Number($("inCacheSize").value);
+  const bs = Number($("inBlockSize").value);
+  const mapping = $("inMapping").value;
+  $("inPolicy").disabled = mapping === "direct";
+  $("directHint").style.display = mapping === "direct" ? "block" : "none";
+
+  const geomOk = Number.isInteger(cs) && Number.isInteger(bs) && cs > 0 && bs > 0 && cs % bs === 0;
+  if (!geomOk) {
+    $("waysWrap").style.display = "none";
+    $("geomBox").className = "box error";
+    $("geomBox").textContent = "Cache size must be a multiple of the block size.";
+    return;
+  }
+  const lines = cs / bs;
+  if (lines > MAX_LINES) {
+    $("waysWrap").style.display = "none";
+    $("geomBox").className = "box error";
+    $("geomBox").textContent = `At most ${MAX_LINES} cache lines are supported.`;
+    return;
+  }
+  const divisors = [];
+  for (let d = 1; d <= lines; d++) if (lines % d === 0) divisors.push(d);
+  let ways;
+  if (mapping === "set") {
+    $("waysWrap").style.display = "block";
+    const prev = Number($("inWays").value);
+    $("inWays").innerHTML = divisors.map(d => `<option value="${d}">${d}</option>`).join("");
+    ways = divisors.includes(prev) ? prev : (divisors.includes(2) ? 2 : divisors[0]);
+    $("inWays").value = String(ways);
+  } else {
+    $("waysWrap").style.display = "none";
+    ways = mapping === "direct" ? 1 : lines;
+  }
+  $("geomBox").className = "box info";
+  $("geomBox").innerHTML = `<strong>Cache lines:</strong> ${lines}<br><strong>Associativity:</strong> ${ways}-way<br><strong>Number of sets:</strong> ${lines / ways}`;
+}
+
+function populateSamples() {
+  const samples = generateSamples(state.cache.config);
+  const sel = $("sampleChoice");
+  const prev = sel.value;
+  sel.innerHTML = Object.keys(samples).map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join("");
+  if (samples[prev]) sel.value = prev;
+}
+
+function renderTable(headers, rows, rowClassFn = null, cellClassFn = null) {
+  const ths = headers.map(h => `<th>${esc(h)}</th>`).join("");
+  const trs = rows.map(r => {
+    const rCls = rowClassFn ? rowClassFn(r) : "";
+    const tds = headers.map(h => {
+      const cCls = cellClassFn ? cellClassFn(h, r[h], r) : "";
+      return `<td class="${cCls}">${esc(r[h])}</td>`;
+    }).join("");
+    return `<tr class="${rCls}">${tds}</tr>`;
+  }).join("");
+  return `<table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>`;
+}
+
+function renderSvgRatioBars(cache) {
+  const h = cache.hitRatio(), m = cache.missRatio();
+  const w = 420, ht = 220, baseY = 175, maxH = 120;
+  const hh = (h / 100) * maxH, mh = (m / 100) * maxH;
+  return `<svg viewBox="0 0 ${w} ${ht}">
+    <text x="${w/2}" y="22" text-anchor="middle" font-size="13" font-weight="600">Hit / miss ratio (${cache.stats.total} accesses)</text>
+    <line x1="50" y1="${baseY}" x2="380" y2="${baseY}" stroke="#cbd5e1" />
+    <rect x="95" y="${baseY - hh}" width="75" height="${hh}" fill="${GREEN}" rx="4" />
+    <text x="132" y="${baseY - hh - 6}" text-anchor="middle" font-size="12" font-weight="600">${h.toFixed(1)}%</text>
+    <text x="132" y="${baseY + 18}" text-anchor="middle" font-size="12">Hit ratio</text>
+    <rect x="250" y="${baseY - mh}" width="75" height="${mh}" fill="${RED}" rx="4" />
+    <text x="287" y="${baseY - mh - 6}" text-anchor="middle" font-size="12" font-weight="600">${m.toFixed(1)}%</text>
+    <text x="287" y="${baseY + 18}" text-anchor="middle" font-size="12">Miss ratio</text>
+  </svg>`;
+}
+
+function renderSvgTimeline(cache) {
+  const hist = cache.history;
+  if (!hist.length) return `<div class="caption">No accesses yet.</div>`;
+  const n = hist.length;
+  const w = Math.max(460, n * 24 + 80), ht = 230;
+  const plotW = w - 70;
+  const stepW = plotW / n;
+  let bars = "", pts = [], hits = 0;
+  hist.forEach((r, idx) => {
+    const x = 50 + idx * stepW;
+    bars += `<rect x="${x + 1}" y="30" width="${Math.max(4, stepW - 2)}" height="32" fill="${r.hit ? GREEN : RED}" rx="2" />`;
+    if (n <= 40) {
+      bars += `<text x="${x + stepW / 2}" y="51" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">${r.hit ? "H" : "M"}</text>`;
+    }
+    if (r.hit) hits++;
+    const pct = (100 * hits) / r.accessNo;
+    const py = 195 - (pct / 100) * 105;
+    const px = x + stepW / 2;
+    pts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
+  });
+  const circles = pts.map(p => {
+    const [cx, cy] = p.split(",");
+    return `<circle cx="${cx}" cy="${cy}" r="3.5" fill="${BLUE}" />`;
+  }).join("");
+  return `<svg viewBox="0 0 ${w} ${ht}">
+    <text x="${w/2}" y="18" text-anchor="middle" font-size="12" font-weight="600">Hit (green) / Miss (red) &amp; cumulative hit ratio (%)</text>
+    ${bars}
+    <line x1="50" y1="90" x2="${w - 20}" y2="90" stroke="#e2e8f0" stroke-dasharray="3,3" />
+    <line x1="50" y1="142" x2="${w - 20}" y2="142" stroke="#e2e8f0" stroke-dasharray="3,3" />
+    <line x1="50" y1="195" x2="${w - 20}" y2="195" stroke="#94a3b8" />
+    <text x="42" y="94" text-anchor="end" font-size="10" fill="#64748b">100%</text>
+    <text x="42" y="146" text-anchor="end" font-size="10" fill="#64748b">50%</text>
+    <text x="42" y="199" text-anchor="end" font-size="10" fill="#64748b">0%</text>
+    <polyline fill="none" stroke="${BLUE}" stroke-width="2.2" points="${pts.join(" ")}" />
+    ${circles}
+  </svg>`;
+}
+
+function renderSvgStructure(cache) {
+  const cfg = cache.config, last = cache.lastResult;
+  const shown = Math.min(cfg.numLines, 64);
+  const gap = (cfg.ways > 1 && cfg.numSets > 1) ? 8 : 0;
+  let y = 32;
+  let rowsSvg = "";
+  for (let i = 0; i < shown; i++) {
+    const ln = cache.lines[i];
+    if (i > 0 && i % cfg.ways === 0) y += gap;
+    let fill = ln.valid ? "#dbeafe" : "#e5e7eb";
+    if (last && ln.index === last.lineIndex) fill = last.hit ? "#bbf7d0" : "#fecaca";
+    rowsSvg += `<rect x="10" y="${y}" width="660" height="24" fill="${fill}" stroke="#64748b" stroke-width="1" rx="3" />`;
+    const lastTxt = ln.valid ? `#${ln.lastAccess} (addr ${ln.lastAddress})` : "-";
+    const vals = [ln.index, ln.setIndex, ln.valid ? 1 : 0, ln.valid ? ln.tag : "-", ln.valid ? ln.block : "-", lastTxt];
+    const xs = [24, 90, 165, 245, 340, 465];
+    vals.forEach((v, idx) => {
+      rowsSvg += `<text x="${xs[idx]}" y="${y + 16}" font-size="12" fill="#0f172a">${esc(v)}</text>`;
+    });
+    y += 28;
+  }
+  const ht = y + 20;
+  const hdrs = ["Line", "Set", "Valid", "Tag", "Block", "Last access"];
+  const xs = [24, 90, 165, 245, 340, 465];
+  const hdrSvg = hdrs.map((h, idx) => `<text x="${xs[idx]}" y="20" font-size="12" font-weight="700">${h}</text>`).join("");
+  return `<svg viewBox="0 0 680 ${ht}">
+    ${hdrSvg}${rowsSvg}
+    <text x="670" y="${ht - 4}" text-anchor="end" font-size="11" fill="#64748b">green = last access hit, red = last access miss</text>
+  </svg>`;
+}
+
+function renderSvgMapping(cache) {
+  const cfg = cache.config;
+  if (!cache.history.length) return `<div class="caption">Access some addresses to see memory-to-cache mapping.</div>`;
+  const seen = [];
+  for (let i = cache.history.length - 1; i >= 0; i--) {
+    const b = cache.history[i].block;
+    if (!seen.includes(b)) seen.push(b);
+    if (seen.length === 12) break;
+  }
+  seen.reverse();
+  const sets = cfg.numSets > 16
+    ? [...new Set(seen.map(b => b % cfg.numSets))].sort((a, b) => a - b)
+    : Array.from({ length: cfg.numSets }, (_, i) => i);
+  const count = Math.max(seen.length, sets.length);
+  const ht = Math.max(190, count * 38 + 50);
+  const palette = ["#2563eb", "#9333ea", "#ea580c", "#0d9488", "#be185d", "#65a30d", "#ca8a04", "#4b5563"];
+  const yb = new Map(), ys = new Map();
+  seen.forEach((b, i) => yb.set(b, 42 + ((i + 0.5) * (ht - 60)) / seen.length));
+  sets.forEach((s, i) => ys.set(s, 42 + ((i + 0.5) * (ht - 60)) / sets.length));
+  const lastBlock = cache.lastResult.block;
+  let svg = `<text x="100" y="20" text-anchor="middle" font-size="12" font-weight="700">Main memory blocks</text>
+             <text x="530" y="20" text-anchor="middle" font-size="12" font-weight="700">Cache (resident blocks)</text>`;
+  seen.forEach(b => {
+    const s = b % cfg.numSets;
+    const col = palette[s % palette.length];
+    const isLast = b === lastBlock;
+    svg += `<line x1="170" y1="${yb.get(b)}" x2="390" y2="${ys.get(s)}" stroke="${col}" stroke-width="${isLast ? 3 : 1.4}" opacity="${isLast ? 1 : 0.65}" />`;
+    svg += `<rect x="25" y="${yb.get(b) - 14}" width="145" height="28" fill="#f3f4f6" stroke="#111827" stroke-width="${isLast ? 2 : 1}" rx="4" />`;
+    svg += `<text x="97" y="${yb.get(b) + 4}" text-anchor="middle" font-size="12">Block ${b}</text>`;
+  });
+  const label = cfg.mapping === "direct" ? "Line" : "Set";
+  sets.forEach(s => {
+    const base = s * cfg.ways;
+    const res = Array.from({ length: Math.min(cfg.ways, 8) }, (_, w) => {
+      const ln = cache.lines[base + w];
+      return ln.valid ? ln.block : "-";
+    });
+    const txt = `${label} ${s}: [` + res.join(", ") + (cfg.ways > 8 ? ", ..." : "") + "]";
+    svg += `<rect x="390" y="${ys.get(s) - 15}" width="280" height="30" fill="#dbeafe" stroke="#1e3a8a" rx="4" />`;
+    svg += `<text x="530" y="${ys.get(s) + 4}" text-anchor="middle" font-size="12">${esc(txt)}</text>`;
+  });
+  return `<svg viewBox="0 0 700 ${ht}">${svg}</svg>`;
+}
+
+function renderSvgQueue(cache, setIndex) {
+  const cfg = cache.config;
+  if (cfg.mapping === "direct") {
+    return `<div class="caption">Direct mapping has no replacement policy: each block can live in exactly one line.</div>`;
+  }
+  const shown = Math.min(cfg.ways, 16);
+  const order = cache.evictionOrder(setIndex);
+  const full = order.length === cfg.ways;
+  const w = Math.max(400, shown * 96 + 40);
+  let boxes = "";
+  for (let i = 0; i < shown; i++) {
+    const x = 20 + i * 94;
+    if (i < order.length) {
+      const victim = i === 0 && full;
+      boxes += `<rect x="${x}" y="35" width="80" height="58" fill="#dbeafe" stroke="${victim ? RED : "#1e3a8a"}" stroke-width="${victim ? 3 : 1.2}" rx="6" />`;
+      boxes += `<text x="${x + 40}" y="61" text-anchor="middle" font-size="12" font-weight="600">Block ${order[i]}</text>`;
+      if (victim) boxes += `<text x="${x + 40}" y="24" text-anchor="middle" font-size="10" font-weight="700" fill="${RED}">NEXT VICTIM</text>`;
+    } else {
+      boxes += `<rect x="${x}" y="35" width="80" height="58" fill="#fff" stroke="${GREY}" stroke-dasharray="4,4" rx="6" />`;
+      boxes += `<text x="${x + 40}" y="68" text-anchor="middle" font-size="12" fill="${GREY}">empty</text>`;
+    }
+  }
+  const left = cfg.policy === "FIFO" ? "oldest inserted" : "least recently used";
+  const right = cfg.policy === "FIFO" ? "newest inserted" : "most recently used";
+  const endX = 20 + (shown - 1) * 94 + 40;
+  return `<svg viewBox="0 0 ${w} 135">
+    ${boxes}
+    <line x1="60" y1="108" x2="${endX}" y2="108" stroke="#64748b" stroke-width="1.5" />
+    <text x="60" y="125" text-anchor="middle" font-size="11" fill="#475569">${left}</text>
+    <text x="${endX}" y="125" text-anchor="middle" font-size="11" fill="#475569">${right}</text>
+  </svg>`;
+}
+
+function renderSvgComparison(rows) {
+  if (!rows.length || rows[0]["Total Accesses"] === 0) return "";
+  const w = 520, ht = 220, baseY = 175;
+  const maxVal = Math.max(1, ...rows.flatMap(r => [r.Hits, r.Misses, r.Replacements]));
+  let bars = "";
+  rows.forEach((r, idx) => {
+    const gx = 55 + idx * 155;
+    [[r.Hits, GREEN, 0], [r.Misses, RED, 28], [r.Replacements, "#f59e0b", 56]].forEach(([val, col, dx]) => {
+      const bh = (val / maxVal) * 115;
+      bars += `<rect x="${gx + dx}" y="${baseY - bh}" width="24" height="${bh}" fill="${col}" rx="2" />`;
+      bars += `<text x="${gx + dx + 12}" y="${baseY - bh - 4}" text-anchor="middle" font-size="10">${val}</text>`;
+    });
+    bars += `<text x="${gx + 40}" y="${baseY + 18}" text-anchor="middle" font-size="10">${esc(r.Mapping)}</text>`;
+  });
+  return `<svg viewBox="0 0 ${w} ${ht}">
+    <text x="${w/2}" y="18" text-anchor="middle" font-size="12" font-weight="700">Hits (green) / Misses (red) / Replacements (amber)</text>
+    <line x1="35" y1="${baseY}" x2="${w - 20}" y2="${baseY}" stroke="#cbd5e1" />
+    ${bars}
+  </svg>`;
+}
+
+function renderAll() {
+  const cache = state.cache, cfg = cache.config;
+  $("activeSummary").innerHTML = `Active: <strong>${esc(cfg.mappingLabel)}</strong>, ${cfg.cacheSize} B cache, ${cfg.blockSize} B blocks, ${cfg.numLines} lines, ${cfg.numSets} set(s), policy ${esc(cfg.policyLabel)}.`;
+
+  if (state.pending.length) {
+    const preview = state.pending.slice(0, 10).join(", ") + (state.pending.length > 10 ? " ..." : "");
+    $("pendingInfo").innerHTML = `Pending addresses: <strong>${state.pending.length}</strong> — next: ${esc(preview)}`;
+  } else {
+    $("pendingInfo").textContent = "";
+  }
+
+  if (cache.lastResult) {
+    const r = cache.lastResult;
+    $("lastBreakdownWrap").style.display = "block";
+    const setName = cfg.mapping === "direct" ? "Cache line (= set)" : "Set number";
+    const hdrs = ["Access #", "Address (dec)", "Address (hex)", "Address (bin)", "Block number", "Block offset", setName, "Tag", "Line used", "Result", "Replaced block"];
+    const row = {
+      "Access #": r.accessNo,
+      "Address (dec)": r.address,
+      "Address (hex)": "0x" + r.address.toString(16).toUpperCase(),
+      "Address (bin)": r.address.toString(2),
+      "Block number": r.block,
+      "Block offset": r.offset,
+      [setName]: r.setIndex,
+      Tag: r.tag,
+      "Line used": r.lineIndex,
+      Result: r.hit ? "HIT ✅" : "MISS ❌",
+      "Replaced block": r.replacedBlock === null ? "-" : r.replacedBlock
+    };
+    $("lastBreakdownTable").innerHTML = renderTable(hdrs, [row]);
+  } else {
+    $("lastBreakdownWrap").style.display = "none";
+  }
+
+  // Cache contents tab
+  const cHdrs = ["Line", "Set", "Valid", "Tag", "Memory Block", "Loaded At (access #)", "Last Access (access #)", "Last Address"];
+  const cRows = cache.lines.map(ln => ({
+    Line: ln.index, Set: ln.setIndex, Valid: ln.valid ? 1 : 0,
+    Tag: ln.valid ? ln.tag : "-",
+    "Memory Block": ln.valid ? ln.block : "-",
+    "Loaded At (access #)": ln.valid ? ln.insertedAt : "-",
+    "Last Access (access #)": ln.valid ? ln.lastAccess : "-",
+    "Last Address": ln.valid ? ln.lastAddress : "-"
+  }));
+  $("cacheTable").innerHTML = renderTable(cHdrs, cRows, r => {
+    if (!cache.lastResult || r.Line !== cache.lastResult.lineIndex) return "";
+    return cache.lastResult.hit ? "row-hit" : "row-miss";
+  });
+
+  // Stats tab
+  const s = cache.stats;
+  $("statsMetrics").innerHTML = [
+    ["Total accesses", s.total],
+    ["Cache hits", s.hits],
+    ["Cache misses", s.misses],
+    ["Hit ratio", `${cache.hitRatio().toFixed(2)} %`],
+    ["Miss ratio", `${cache.missRatio().toFixed(2)} %`],
+    ["Replacements", s.replacements]
+  ].map(([k, v]) => `<div class="metric"><div class="mlabel">${k}</div><div class="mval">${v}</div></div>`).join("");
+  $("chartRatio").innerHTML = renderSvgRatioBars(cache);
+  $("chartStatsTimeline").innerHTML = renderSvgTimeline(cache);
+
+  // History tab
+  if (cache.history.length) {
+    $("btnCsv").style.display = "inline-block";
+    const hHdrs = ["Access #", "Address (Dec)", "Address (Hex)", "Block", "Offset", "Set", "Line", "Tag", "Result", "Replaced Block", "Policy"];
+    const hRows = cache.history.map(r => ({
+      "Access #": r.accessNo,
+      "Address (Dec)": r.address,
+      "Address (Hex)": "0x" + r.address.toString(16).toUpperCase(),
+      Block: r.block, Offset: r.offset, Set: r.setIndex, Line: r.lineIndex, Tag: r.tag,
+      Result: r.hit ? "HIT" : "MISS",
+      "Replaced Block": r.replacedBlock === null ? "-" : r.replacedBlock,
+      Policy: r.policy
+    }));
+    $("histContent").innerHTML = `<div class="table-wrap">${renderTable(hHdrs, hRows, null, (col, val) => col === "Result" ? (val === "HIT" ? "cell-hit" : "cell-miss") : "")}</div>`;
+  } else {
+    $("btnCsv").style.display = "none";
+    $("histContent").innerHTML = `<div class="box info">No accesses recorded yet.</div>`;
+  }
+
+  // Visualizations tab
+  $("vizStructure").innerHTML = renderSvgStructure(cache);
+  $("vizMapping").innerHTML = renderSvgMapping(cache);
+  $("vizTimeline").innerHTML = renderSvgTimeline(cache);
+  $("vizQueueTitle").textContent = `Replacement visualization (${cfg.policyLabel})`;
+  if (cfg.mapping !== "direct") {
+    $("queueSetWrap").style.display = "block";
+    const cur = Number($("queueSet").value);
+    $("queueSet").innerHTML = Array.from({ length: cfg.numSets }, (_, i) => `<option value="${i}">${i}</option>`).join("");
+    const def = (cur >= 0 && cur < cfg.numSets) ? cur : (cache.lastResult ? cache.lastResult.setIndex : 0);
+    $("queueSet").value = String(def);
+    $("vizQueue").innerHTML = renderSvgQueue(cache, def);
+  } else {
+    $("queueSetWrap").style.display = "none";
+    $("vizQueue").innerHTML = renderSvgQueue(cache, 0);
+  }
+
+  // Compare tab
+  $("cmpDesc").textContent = `Same address sequence, same total capacity (${cfg.cacheSize} B, ${cfg.blockSize} B blocks, ${cfg.numLines} lines) on all three mapping techniques.`;
+  const divs = [];
+  for (let d = 1; d <= cfg.numLines; d++) if (cfg.numLines % d === 0) divs.push(d);
+  const prevCmp = Number($("cmpWays").value);
+  $("cmpWays").innerHTML = divs.map(d => `<option value="${d}">${d}</option>`).join("");
+  const cWays = divs.includes(prevCmp) ? prevCmp : (divs.includes(2) ? 2 : divs[0]);
+  $("cmpWays").value = String(cWays);
+  const seq = state.loaded.length ? state.loaded : cache.history.map(r => r.address);
+  if (seq.length) {
+    const cPol = document.querySelector('input[name="cmpPolicy"]:checked').value;
+    const crow = compareMappings(seq, cfg.cacheSize, cfg.blockSize, cWays, cPol);
+    const hdrs = Object.keys(crow[0]);
+    const notes = explainComparison(crow).map(n => `<li>${esc(n)}</li>`).join("");
+    $("cmpBody").innerHTML = `
+      <div class="table-wrap" style="margin-bottom:14px;">${renderTable(hdrs, crow)}</div>
+      <div class="viz-card">${renderSvgComparison(crow)}</div>
+      <div class="card"><strong>Observations (generated from the numbers above):</strong><ul>${notes}</ul></div>
+    `;
+  } else {
+    $("cmpBody").innerHTML = `<div class="box info">Load a sequence or access some addresses first.</div>`;
+  }
+}
+
+function stopTimer() {
+  if (state.timer) { clearInterval(state.timer); state.timer = null; }
+}
+
+// Event bindings
+["inCacheSize", "inBlockSize", "inMapping"].forEach(id => $(id).addEventListener("input", updateSidebarGeometry));
+$("inMapping").addEventListener("change", updateSidebarGeometry);
+
+$("btnApply").addEventListener("click", () => {
+  stopTimer();
+  try {
+    const cs = Number($("inCacheSize").value);
+    const bs = Number($("inBlockSize").value);
+    const mapping = $("inMapping").value;
+    const ways = mapping === "set" ? Number($("inWays").value) : 2;
+    const policy = $("inPolicy").value;
+    const cfg = new CacheConfig(cs, bs, mapping, ways, policy);
+    state.cache = new Cache(cfg);
+    state.pending = [...state.loaded];
+    populateSamples();
+    setMsg("success", `Configuration applied: ${cfg.mappingLabel}, ${cfg.numLines} lines, ${cfg.numSets} set(s). Cache was reset.`);
+    renderAll();
+  } catch (e) {
+    setMsg("error", `Invalid configuration: ${e.message}`);
+  }
+});
+
+$("btnAccess").addEventListener("click", () => {
+  try {
+    const addr = parseAddress($("singleAddr").value, selectedBase());
+    const r = state.cache.access(addr);
+    setMsg(r.hit ? "success" : "warning", `Access #${r.accessNo}: address ${r.address} (block ${r.block}) -> ${r.event}`);
+    renderAll();
+  } catch (e) {
+    setMsg("error", e.message);
+  }
+});
+
+$("btnLoadSample").addEventListener("click", () => {
+  stopTimer();
+  const samples = generateSamples(state.cache.config);
+  const seq = samples[$("sampleChoice").value];
+  const base = selectedBase();
+  $("seqText").value = seq.map(a => base === 16 ? "0x" + a.toString(16).toUpperCase() : String(a)).join(" ");
+  state.loaded = [...seq];
+  state.pending = [...seq];
+  setMsg("info", `Sample loaded (${seq.length} addresses). Use Next Step or Run Simulation.`);
+  renderAll();
+});
+
+$("btnLoadSeq").addEventListener("click", () => {
+  stopTimer();
+  try {
+    const seq = parseAddressList($("seqText").value, selectedBase());
+    state.loaded = [...seq];
+    state.pending = [...seq];
+    setMsg("info", `Loaded ${seq.length} addresses. Use Next Step or Run Simulation.`);
+    renderAll();
+  } catch (e) {
+    setMsg("error", e.message);
+  }
+});
+
+$("btnNext").addEventListener("click", () => {
+  if (!state.pending.length) {
+    setMsg("warning", "No pending addresses. Load a sequence first.");
+    return;
+  }
+  const r = state.cache.access(state.pending.shift());
+  setMsg(r.hit ? "success" : "warning", `Access #${r.accessNo}: address ${r.address} (block ${r.block}) -> ${r.event}`);
+  renderAll();
+});
+
+$("btnRun").addEventListener("click", () => {
+  if (!state.pending.length) {
+    setMsg("warning", "No pending addresses. Load a sequence first.");
+    return;
+  }
+  stopTimer();
+  const delay = Number($("delaySlider").value);
+  if (delay <= 0) {
+    const n = state.pending.length;
+    while (state.pending.length) state.cache.access(state.pending.shift());
+    setMsg("success", `Simulation finished (${n} accesses).`);
+    renderAll();
+  } else {
+    setMsg("info", "Simulation running... press Pause to stop.");
+    state.timer = setInterval(() => {
+      if (state.pending.length) {
+        const r = state.cache.access(state.pending.shift());
+        setMsg(r.hit ? "success" : "warning", `Access #${r.accessNo}: address ${r.address} (block ${r.block}) -> ${r.event}`);
+      }
+      if (!state.pending.length) {
+        stopTimer();
+        setMsg("success", "Simulation finished.");
+      }
+      renderAll();
+    }, delay * 1000);
+  }
+});
+
+$("btnPause").addEventListener("click", () => {
+  stopTimer();
+  setMsg("info", `Simulation paused. ${state.pending.length} address(es) remaining.`);
+  renderAll();
+});
+
+$("btnReset").addEventListener("click", () => {
+  stopTimer();
+  state.cache.reset();
+  state.pending = [...state.loaded];
+  setMsg("info", "Cache, statistics and history reset. The loaded sequence is ready to run again.");
+  renderAll();
+});
+
+$("btnClearHist").addEventListener("click", () => {
+  state.cache.clearHistory();
+  setMsg("info", "Access history cleared (cache contents and statistics are unchanged).");
+  renderAll();
+});
+
+$("delaySlider").addEventListener("input", e => {
+  $("delayLabel").textContent = `${Number(e.target.value).toFixed(1)}s`;
+});
+
+$("queueSet").addEventListener("change", () => {
+  $("vizQueue").innerHTML = renderSvgQueue(state.cache, Number($("queueSet").value));
+});
+
+$("cmpWays").addEventListener("change", renderAll);
+document.querySelectorAll('input[name="cmpPolicy"]').forEach(el => el.addEventListener("change", renderAll));
+
+$("btnCsv").addEventListener("click", () => {
+  const hdrs = ["Access #", "Address (Dec)", "Address (Hex)", "Block", "Offset", "Set", "Line", "Tag", "Result", "Replaced Block", "Policy"];
+  const lines = [hdrs.join(",")];
+  state.cache.history.forEach(r => {
+    lines.push([
+      r.accessNo, r.address, "0x" + r.address.toString(16).toUpperCase(),
+      r.block, r.offset, r.setIndex, r.lineIndex, r.tag,
+      r.hit ? "HIT" : "MISS", r.replacedBlock === null ? "-" : r.replacedBlock,
+      `"${r.policy}"`
+    ].join(","));
+  });
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "access_history.csv";
+  a.click();
+});
+
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    $(btn.dataset.tab).classList.add("active");
+  });
+});
+
+// Init
+updateSidebarGeometry();
+populateSamples();
+renderAll();
+</script>
+</body>
+</html>

@@ -1,8 +1,11 @@
 # Simulation of Cache Memory Mapping Techniques
 
-Interactive Python/Streamlit simulator for **Direct**, **Fully Associative** and
+Interactive simulator for **Direct**, **Fully Associative** and
 **Set-Associative** cache mapping with **FIFO** and **LRU** replacement.
 Course: Computer Organization (1BCSCO304), VVCE.
+
+- **Online Web Simulator (GitHub Pages):** https://pareekshith-raj-sy.github.io/Cache-Simulation/
+- **Local Python / Streamlit App:** `run_app.bat` (opens at http://localhost:8501)
 
 ## Folder structure
 ```
