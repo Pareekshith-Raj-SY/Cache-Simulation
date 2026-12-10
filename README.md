@@ -6,6 +6,7 @@ Course: Computer Organization (1BCSCO304), VVCE.
 
 - **Online Web Simulator (GitHub Pages):** https://pareekshith-raj-sy.github.io/Cache-Simulation/
 - **Local Python / Streamlit App:** `run_app.bat` (opens at http://localhost:8501)
+- **Logisim Hardware Circuit:** [logisim/cache_simulator.circ](logisim/cache_simulator.circ) (see [logisim/README.md](logisim/README.md))
 
 ## Folder structure
 ```
