@@ -1,6 +1,9 @@
-# Logisim-Only Cache Memory Mapping Simulator
+# CO SIMULATION — Logisim-Only Cache Memory Mapping Simulator
 
-File: [cache_simulator.circ](file:///c:/Users/paree/Downloads/cache-simulator-full-project/logisim/cache_simulator.circ) (Logisim 2.7.1 XML format — compatible with **Logisim 2.7.1** and **Logisim-evolution**).
+**Built by:** Pareekshith  
+**Topic:** CO SIMULATION  
+
+File: [cache_simulator.circ](cache_simulator.circ) (Logisim 2.7.1 XML format — compatible with **Logisim 2.7.1** and **Logisim-evolution**).
 
 This circuit runs the complete cache simulation **entirely inside Logisim**, with no external Python or web runtime required.
 
@@ -28,7 +31,7 @@ This circuit runs the complete cache simulation **entirely inside Logisim**, wit
 
 ## How to Simulate in Logisim
 ### Option A: Auto-Run Built-in Demo Sequences (Default)
-1. Open [cache_simulator.circ](file:///c:/Users/paree/Downloads/cache-simulator-full-project/logisim/cache_simulator.circ) in Logisim (`Simulate` → `Simulation Enabled` checked).
+1. Open [cache_simulator.circ](cache_simulator.circ) in Logisim (`Simulate` → `Simulation Enabled` checked).
 2. Keep `Manual_Mode` = `0` (default) and optionally pick `Seq_Sel` (`00`–`11`).
 3. Press **Ctrl+K** (`Simulate` → `Ticks Enabled`) to auto-step through the sequence (or **Ctrl+T** twice per step). It stops automatically when `Seq_Done` lights up!
 4. Click **Reset** (using the Poke Tool) to clear all caches, counters, and `Step` back to `0`.

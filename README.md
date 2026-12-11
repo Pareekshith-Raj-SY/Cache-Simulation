@@ -1,8 +1,11 @@
-# Simulation of Cache Memory Mapping Techniques
+# CO SIMULATION — Simulation of Cache Memory Mapping Techniques
+
+**Built by:** Pareekshith  
+**Topic:** CO SIMULATION  
+**Course:** Computer Organization (1BCSCO304), VVCE  
 
 Interactive simulator for **Direct**, **Fully Associative** and
 **Set-Associative** cache mapping with **FIFO** and **LRU** replacement.
-Course: Computer Organization (1BCSCO304), VVCE.
 
 - **Online Web Simulator (GitHub Pages):** https://pareekshith-raj-sy.github.io/Cache-Simulation/
 - **Local Python / Streamlit App:** `run_app.bat` (opens at http://localhost:8501)
