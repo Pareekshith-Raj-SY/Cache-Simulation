@@ -19,7 +19,7 @@ This circuit runs the complete cache simulation **entirely inside Logisim**, wit
      - `01` (**Conflict Demo**, 4 accesses): `0, 64, 0, 64` (`00, 40, 00, 40`)
      - `10` (**Comparison Demo**, 12 accesses): `0, 16, 32, 48, 0, 64, 0, 16, 80, 5, 21, 64` (`00, 10, 20, 30, 00, 40, 00, 10, 50, 05, 15, 40`)
      - `11` (**Set-Assoc Probe**, 8 accesses): `87, 0, 32, 64, 87, 5, 21, 37` (`57, 00, 20, 40, 57, 05, 15, 25`)
-   - **Live Cache Line Contents Inspector** (`View_Arch[2:0]`): inspects `Line 0`–`Line 3` (`Valid` LED + `Block #` Hex Digit Display and pin) for any selected architecture (`0=Direct`, `1=FA-FIFO`, `2=FA-LRU`, `3=2Way-FIFO`, `4=2Way-LRU`).
+   - **Direct Live Cache Lines (`L0`–`L3`)** beside each architecture: shows each line's `Block #` Hex Digit Display and `Valid` LED (`V`) simultaneously without any selector MUXes.
 2. **`Direct_Mapping`** — 4 lines, 1-way (`Index = A[5:4]`, `Tag = A[7:6]`), valid/tag registers, comparators, hit/miss/replacement logic, and 8-bit `HitCnt` / `MissCnt` / `ReplCnt`.
 3. **`Fully_Assoc_FIFO`** — 4 lines, parallel tag comparison (`Tag = A[7:4]`), empty-line-first priority, and 2-bit `FifoPtr` (`0 -> 1 -> 2 -> 3 -> 0`) advancing on misses.
 4. **`Fully_Assoc_LRU`** — 4 lines, parallel tag comparison (`Tag = A[7:4]`), empty-line-first priority, and a synchronous **4×4 hardware LRU reference matrix** (`M_ij`).
@@ -29,14 +29,14 @@ This circuit runs the complete cache simulation **entirely inside Logisim**, wit
 ## How to Simulate in Logisim
 ### Option A: Auto-Run Built-in Demo Sequences (Default)
 1. Open [cache_simulator.circ](file:///c:/Users/paree/Downloads/cache-simulator-full-project/logisim/cache_simulator.circ) in Logisim (`Simulate` → `Simulation Enabled` checked).
-2. Keep `Manual_Mode` = `0` (default) and optionally pick `Seq_Sel` (`00`–`11`) and `View_Arch` (`0`–`4`).
+2. Keep `Manual_Mode` = `0` (default) and optionally pick `Seq_Sel` (`00`–`11`).
 3. Press **Ctrl+K** (`Simulate` → `Ticks Enabled`) to auto-step through the sequence (or **Ctrl+T** twice per step). It stops automatically when `Seq_Done` lights up!
 4. Click **Reset** (using the Poke Tool) to clear all caches, counters, and `Step` back to `0`.
 
 ### Option B: Manual Address Stepping
 1. Set `Manual_Mode` = `1` and click **Reset** once.
 2. Enter an 8-bit address on `Address_In[7:0]` (e.g., `0100 0000` for `64` / `0x40`).
-3. Toggle `Access_Clk` (`Ctrl+T` twice per memory access) to clock the access and inspect `HIT` / `MISS` / `Replaced`, counters, and cache lines.
+3. Toggle `Access_Clk` (`Ctrl+T` twice per memory access) to clock the access and inspect `HIT` / `MISS` / `Replaced`, counters, and live cache lines `L0`–`L3`.
 
 ## Expected Results for Built-in Sequences
 | Sequence (`Seq_Sel`) | Direct Mapping | Fully Assoc (FIFO) | Fully Assoc (LRU) | 2-Way Set (FIFO) | 2-Way Set (LRU) |
